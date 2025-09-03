@@ -1,0 +1,101 @@
+# Python 项目通用忽略规则
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+.venv/
+venv/
+env/
+env.bak/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.sublime-project
+*.sublime-workspace
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Log files
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
+temp_repos/  # 忽略临时仓库目录
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+*.egg
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# macOS specific
+.DS_Store
+
+# Windows specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# PyCharm specific
+.idea/
+
+# VS Code specific
+.vscode/
+*.code-workspace
+
+# Redis dump files
+dump.rdb
+
+# Custom project ignores
+# 忽略所有临时文件目录
+temp_*/
+# 忽略生成的报告文件
+*.md
+!README.md
+
+# 忽略大文件
+*.zip
+*.tar
+*.gz
+*.7z
+
+# 忽略开发配置文件
+config/local_settings.py
+config/dev_settings.py

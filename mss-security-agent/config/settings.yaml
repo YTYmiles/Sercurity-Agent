@@ -1,0 +1,143 @@
+# MSS智能安全运营Agent配置文件
+# 生成时间：2025-04-05
+
+# 应用配置
+app:
+  app_name: "MSS Security Agent"
+  version: "1.0.0"
+  debug: false
+  host: "0.0.0.0"
+  port: 8000
+  log_level: "INFO"
+  log_file: "./logs/mss-agent.log"
+  enable_metrics: true
+  metrics_port: 9090
+
+# DeepSeek模型配置
+deepseek:
+  api_key: ""  # 从环境变量读取
+  api_base: "https://api.deepseek.com/v1"
+  model_name: "deepseek-chat"
+  max_tokens: 2048
+  temperature: 0.1
+  timeout: 60
+
+# Kafka配置
+kafka:
+  bootstrap_servers: "kafka-cleaned.corp.local:9092"
+  topic: "cleaned-security-alerts"
+  group_id: "mss-agent-group"
+  security_protocol: "SASL_SSL"
+  sasl_mechanism: "PLAIN"
+  sasl_username: "mss-agent"
+  sasl_password: ""  # 从环境变量读取
+  ssl_ca_location: "/path/to/ca.pem"
+  auto_offset_reset: "earliest"
+  enable_auto_commit: true
+  auto_commit_interval_ms: 5000
+  session_timeout_ms: 30000
+  max_poll_interval_ms: 300000
+  dlq_topic: "mss-agent-dlq"
+
+# 原始Kafka配置
+raw_kafka:
+  bootstrap_servers: "kafka-raw.corp.local:9092"
+  topic: "raw-security-alerts"
+  group_id: "data-platform-cleaner"
+  security_protocol: "SSL"
+  ssl_ca_location: "/path/to/ca.pem"
+  ssl_certificate_location: "/path/to/service.cert"
+  ssl_key_location: "/path/to/service.key"
+
+# 数据库配置
+database:
+  host: "mysql.corp.local"
+  port: 3306
+  database: "security_alerts"
+  username: "alert_writer"
+  password: ""  # 从环境变量读取
+  charset: "utf8mb4"
+  pool_size: 10
+  max_overflow: 20
+
+# 威胁情报配置
+threat_intel:
+  virustotal_api_key: ""  # 从环境变量读取
+  virustotal_base_url: "https://www.virustotal.com/vtapi/v2"
+  alienvault_api_key: ""  # 从环境变量读取
+  request_timeout: 30
+
+# CMDB配置
+cmdb:
+  api_base_url: "https://cmdb.corp.local/api/v1"
+  api_key: ""  # 从环境变量读取
+  timeout: 30
+
+# 防火墙配置
+firewall:
+  api_base_url: "https://firewall.corp.local/api/v1"
+  api_key: ""  # 从环境变量读取
+  username: ""
+  password: ""
+  timeout: 30
+  default_block_duration: 3600  # 1小时
+
+# 存储配置
+storage:
+  pcap_storage_url: "https://internal-storage.corp.local"
+  storage_api_key: ""  # 从环境变量读取
+  data_dir: "./data"
+  pcap_dir: "./data/pcaps"
+  reports_dir: "./data/reports"
+
+# 告警处理策略
+alert_processing:
+  # 并发处理数量限制
+  max_concurrent_alerts: 5
+  
+  # 封禁策略
+  blocking_policy:
+    high_confidence_threshold: 0.8
+    critical_asset_threshold: 0.6
+    default_block_duration_hours: 1
+    max_block_duration_hours: 24
+  
+  # 通知策略
+  notification_policy:
+    enable_blocking_notifications: true
+    enable_review_notifications: true
+    notification_channels: ["email", "webhook"]
+  
+  # 重复告警检测
+  duplicate_detection:
+    enable: true
+    time_window_minutes: 30
+    similarity_threshold: 0.9
+
+# 监控和性能
+monitoring:
+  enable_prometheus_metrics: true
+  metrics_collection_interval: 30
+  health_check_interval: 60
+  
+  # 性能阈值
+  performance_thresholds:
+    max_processing_time_seconds: 180
+    max_queue_size: 1000
+    min_success_rate: 0.95
+
+# 安全配置
+security:
+  # API访问控制
+  api_key_required: false
+  allowed_ips: []
+  
+  # 加密配置
+  encrypt_sensitive_data: true
+  encryption_key: ""  # 从环境变量读取
+  
+  # 审计日志
+  audit_logging:
+    enable: true
+    log_all_decisions: true
+    retention_days: 90
