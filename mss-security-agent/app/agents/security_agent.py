@@ -2,7 +2,8 @@
 MSS智能安全运营Agent - 核心安全分析Agent
 基于LangChain实现的智能安全告警分析和处置Agent
 """
-
+"""
+"""
 import logging
 import asyncio
 from typing import Dict, Any, Optional, List
@@ -15,15 +16,15 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.core.config import settings
 from app.tools import tools
 from app.agents.prompts import (
-    SECURITY_AGENT_PROMPT, 
+    SECURITY_AGENT_PROMPT,
     QUICK_ANALYSIS_PROMPT,
     REPORT_GENERATION_PROMPT,
     ERROR_HANDLING_PROMPT
 )
 from app.models.alert import SecurityAlert
 from app.models.report import (
-    DecisionType, 
-    ConfidenceLevel, 
+    DecisionType,
+    ConfidenceLevel,
     AlertReport,
     ProcessingStep,
     ExecutedAction,
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 class SecurityAgent:
     """安全分析Agent"""
-    
+
     def __init__(self):
         """初始化Agent"""
         # 初始化DeepSeek模型（兼容OpenAI接口）
@@ -50,14 +51,14 @@ class SecurityAgent:
             temperature=settings.deepseek.temperature,
             timeout=settings.deepseek.timeout
         )
-        
+
         # 创建工具调用Agent
         self.agent = create_tool_calling_agent(
             llm=self.llm,
             tools=tools,
             prompt=SECURITY_AGENT_PROMPT
         )
-        
+
         # 创建Agent执行器
         self.agent_executor = AgentExecutor(
             agent=self.agent,
@@ -67,14 +68,14 @@ class SecurityAgent:
             handle_parsing_errors=True,
             return_intermediate_steps=True
         )
-        
+
         # 快速分析Agent（用于高优先级告警）
         self.quick_agent = create_tool_calling_agent(
             llm=self.llm,
             tools=tools,
             prompt=QUICK_ANALYSIS_PROMPT
         )
-        
+
         self.quick_executor = AgentExecutor(
             agent=self.quick_agent,
             tools=tools,
@@ -83,28 +84,28 @@ class SecurityAgent:
             handle_parsing_errors=True,
             return_intermediate_steps=True
         )
-        
+
         logger.info("安全分析Agent初始化完成")
-    
-    async def analyze_alert(self, alert: SecurityAlert, 
+
+    async def analyze_alert(self, alert: SecurityAlert,
                           quick_mode: bool = False) -> Dict[str, Any]:
         """
         分析安全告警
-        
+
         Args:
             alert: 安全告警数据
             quick_mode: 是否使用快速分析模式
-            
+
         Returns:
             分析结果字典
         """
         start_time = datetime.utcnow()
         alert_logger.log_processing_start(alert.alert_id)
-        
+
         try:
             # 构建输入数据
             input_data = self._prepare_agent_input(alert)
-            
+
             # 选择分析模式
             if quick_mode or alert.severity.value in ['critical', 'high']:
                 logger.info(f"使用快速分析模式处理告警: {alert.alert_id}")
@@ -112,34 +113,34 @@ class SecurityAgent:
             else:
                 logger.info(f"使用详细分析模式处理告警: {alert.alert_id}")
                 result = await self._detailed_analysis(input_data)
-            
+
             # 处理分析结果
             processed_result = await self._process_analysis_result(
                 alert, result, start_time
             )
-            
+
             processing_time = (datetime.utcnow() - start_time).total_seconds()
             alert_logger.log_processing_complete(
-                alert.alert_id, 
+                alert.alert_id,
                 processed_result.get('decision', 'unknown'),
                 processing_time
             )
-            
+
             return processed_result
-            
+
         except Exception as e:
             processing_time = (datetime.utcnow() - start_time).total_seconds()
             error_msg = str(e)
-            
+
             alert_logger.log_processing_error(
-                alert.alert_id, 
-                error_msg, 
+                alert.alert_id,
+                error_msg,
                 processing_time
             )
-            
+
             # 返回错误处理结果
             return await self._handle_analysis_error(alert, error_msg, start_time)
-    
+
     async def _quick_analysis(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
         """快速分析模式"""
         try:
@@ -150,12 +151,12 @@ class SecurityAgent:
             # 回退到详细分析
             logger.info("回退到详细分析模式")
             return await self._detailed_analysis(input_data)
-    
+
     async def _detailed_analysis(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
         """详细分析模式"""
         result = await self.agent_executor.ainvoke(input_data)
         return result
-    
+
     def _prepare_agent_input(self, alert: SecurityAlert) -> Dict[str, Any]:
         """准备Agent输入数据"""
         return {
@@ -175,22 +176,22 @@ class SecurityAgent:
             "detection_engine": alert.metadata.detection_engine,
             "region": alert.metadata.region
         }
-    
-    async def _process_analysis_result(self, alert: SecurityAlert, 
+
+    async def _process_analysis_result(self, alert: SecurityAlert,
                                      agent_result: Dict[str, Any],
                                      start_time: datetime) -> Dict[str, Any]:
         """处理Agent分析结果"""
         output = agent_result.get("output", "")
         intermediate_steps = agent_result.get("intermediate_steps", [])
-        
+
         # 解析决策结果
         decision = self._extract_decision(output)
         confidence = self._extract_confidence(output)
         reason = self._extract_reason(output)
-        
+
         # 提取工具调用结果
         tool_results = self._extract_tool_results(intermediate_steps)
-        
+
         # 执行处置操作
         actions_taken = []
         if decision == DecisionType.BLOCKED:
@@ -199,9 +200,9 @@ class SecurityAgent:
             )
             if action_result:
                 actions_taken.append(action_result)
-        
+
         processing_time = (datetime.utcnow() - start_time).total_seconds()
-        
+
         return {
             'decision': decision,
             'confidence': confidence,
@@ -213,11 +214,11 @@ class SecurityAgent:
             'processing_time_seconds': processing_time,
             'agent_response_time_ms': processing_time * 1000
         }
-    
+
     def _extract_decision(self, output: str) -> DecisionType:
         """从Agent输出中提取决策结果"""
         output_lower = output.lower()
-        
+
         if any(keyword in output_lower for keyword in ['blocked', '封禁', '阻断', 'block']):
             return DecisionType.BLOCKED
         elif any(keyword in output_lower for keyword in ['false_positive', '误报', 'false positive']):
@@ -227,18 +228,18 @@ class SecurityAgent:
         else:
             # 默认为人工复核
             return DecisionType.MANUAL_REVIEW
-    
+
     def _extract_confidence(self, output: str) -> float:
         """从Agent输出中提取置信度"""
         import re
-        
+
         # 匹配置信度模式
         patterns = [
             r'置信度[：:]?\s*([0-9.]+)',
             r'confidence[：:]?\s*([0-9.]+)',
             r'可信度[：:]?\s*([0-9.]+)'
         ]
-        
+
         for pattern in patterns:
             match = re.search(pattern, output, re.IGNORECASE)
             if match:
@@ -250,20 +251,20 @@ class SecurityAgent:
                     return min(max(confidence, 0.0), 1.0)
                 except ValueError:
                     continue
-        
+
         # 默认中等置信度
         return 0.5
-    
+
     def _extract_reason(self, output: str) -> str:
         """从Agent输出中提取决策原因"""
         # 尝试提取决策依据部分
         lines = output.split('\n')
         reason_lines = []
-        
+
         in_reason_section = False
         for line in lines:
             line = line.strip()
-            if any(keyword in line.lower() for keyword in 
+            if any(keyword in line.lower() for keyword in
                    ['原因', 'reason', '依据', '理由', '分析']):
                 in_reason_section = True
                 if ':' in line or '：' in line:
@@ -272,50 +273,50 @@ class SecurityAgent:
                 if line.startswith('**') or line.startswith('##'):
                     break
                 reason_lines.append(line)
-        
+
         if reason_lines:
             return ' '.join(reason_lines)
-        
+
         # 如果没有找到特定原因，返回摘要
         return output[:500] + "..." if len(output) > 500 else output
-    
+
     def _extract_tool_results(self, intermediate_steps: List) -> Dict[str, Any]:
         """提取工具调用结果"""
         tool_results = {}
-        
+
         for step in intermediate_steps:
             if len(step) >= 2:
                 action = step[0]
                 observation = step[1]
-                
+
                 tool_name = getattr(action, 'tool', 'unknown')
                 tool_input = getattr(action, 'tool_input', {})
-                
+
                 tool_results[tool_name] = {
                     'input': tool_input,
                     'output': observation,
                     'success': 'error' not in str(observation).lower()
                 }
-        
+
         return tool_results
-    
-    async def _execute_blocking_action(self, alert: SecurityAlert, 
+
+    async def _execute_blocking_action(self, alert: SecurityAlert,
                                      reason: str, confidence: float) -> Optional[ExecutedAction]:
         """执行IP封禁操作"""
         try:
             # 确定封禁时长（基于严重程度和置信度）
             duration_hours = self._calculate_block_duration(alert.severity.value, confidence)
-            
+
             # 导入防火墙工具
             from app.tools.firewall_controller import firewall_controller
-            
+
             # 执行封禁
             block_result = firewall_controller.block_ip(
                 ip=alert.source_ip,
                 duration_seconds=duration_hours * 3600,
                 reason=f"Alert {alert.alert_id}: {reason}"
             )
-            
+
             # 记录操作日志
             alert_logger.log_firewall_action(
                 alert_id=alert.alert_id,
@@ -324,12 +325,12 @@ class SecurityAgent:
                 success=block_result.is_successful(),
                 response_time=block_result.execution_time_ms
             )
-            
+
             return block_result
-            
+
         except Exception as e:
             logger.error(f"执行封禁操作失败: {alert.alert_id}, {e}")
-            
+
             # 创建失败的操作记录
             return ExecutedAction(
                 action_id=f"BLOCK_FAILED_{alert.alert_id}",
@@ -339,7 +340,7 @@ class SecurityAgent:
                 result=f"封禁操作失败: {str(e)}",
                 error_message=str(e)
             )
-    
+
     def _calculate_block_duration(self, severity: str, confidence: float) -> int:
         """计算封禁时长（小时）"""
         base_duration = {
@@ -348,25 +349,25 @@ class SecurityAgent:
             'medium': 4,
             'low': 1
         }
-        
+
         duration = base_duration.get(severity, 1)
-        
+
         # 基于置信度调整
         if confidence >= 0.9:
             duration = int(duration * 1.5)
         elif confidence < 0.6:
             duration = max(1, int(duration * 0.5))
-        
+
         return duration
-    
-    async def _handle_analysis_error(self, alert: SecurityAlert, 
+
+    async def _handle_analysis_error(self, alert: SecurityAlert,
                                    error_msg: str, start_time: datetime) -> Dict[str, Any]:
         """处理分析错误"""
         logger.error(f"分析告警失败: {alert.alert_id}, 错误: {error_msg}")
-        
+
         # 基于有限信息进行保守决策
         conservative_decision = DecisionType.MANUAL_REVIEW
-        
+
         # 如果是高危告警且源IP明显异常，考虑保护性封禁
         if alert.severity.value in ['critical', 'high']:
             # 简单检查源IP是否为内网IP
@@ -377,9 +378,9 @@ class SecurityAgent:
                     conservative_decision = DecisionType.BLOCKED
             except ValueError:
                 pass
-        
+
         processing_time = (datetime.utcnow() - start_time).total_seconds()
-        
+
         return {
             'decision': conservative_decision,
             'confidence': 0.3,  # 低置信度
@@ -390,18 +391,18 @@ class SecurityAgent:
             'processing_time_seconds': processing_time,
             'fallback_decision': True
         }
-    
-    async def generate_report(self, alert: SecurityAlert, 
+
+    async def generate_report(self, alert: SecurityAlert,
                             analysis_result: Dict[str, Any]) -> AlertReport:
         """生成详细的处置报告"""
         try:
             # 创建报告ID
             report_id = f"RPT-{alert.alert_id}-{int(datetime.utcnow().timestamp())}"
-            
+
             # 确定置信度级别
             confidence_score = analysis_result.get('confidence', 0.5)
             confidence_level = self._determine_confidence_level(confidence_score)
-            
+
             # 创建报告
             report = AlertReport(
                 report_id=report_id,
@@ -415,7 +416,7 @@ class SecurityAgent:
                 ),
                 agent_response_time_ms=analysis_result.get('agent_response_time_ms', 0)
             )
-            
+
             # 添加工具调用结果
             tool_results = analysis_result.get('tool_results', {})
             for tool_name, tool_result in tool_results.items():
@@ -424,26 +425,26 @@ class SecurityAgent:
                     result=tool_result.get('output'),
                     error=None if tool_result.get('success') else "工具执行失败"
                 )
-            
+
             # 添加执行操作
             actions_taken = analysis_result.get('actions_taken', [])
             for action in actions_taken:
                 report.add_action(action)
-            
+
             # 完成处理
             report.complete_processing()
-            
+
             # 计算决策质量评分
             report.calculate_decision_quality()
-            
+
             logger.info(f"生成处置报告: {report_id}")
-            
+
             return report
-            
+
         except Exception as e:
             logger.error(f"生成报告失败: {alert.alert_id}, 错误: {e}")
             raise
-    
+
     def _determine_confidence_level(self, confidence_score: float) -> ConfidenceLevel:
         """确定置信度级别"""
         if confidence_score >= 0.8:
@@ -465,23 +466,23 @@ security_agent = SecurityAgent()
 async def run_security_agent(alert_data: Dict[str, Any]) -> Dict[str, Any]:
     """
     运行安全Agent处理告警的主入口函数
-    
+
     Args:
         alert_data: 从Kafka获取的告警数据
-        
+
     Returns:
         分析和处置结果
     """
     try:
         # 转换为SecurityAlert对象
         alert = SecurityAlert(**alert_data)
-        
+
         # 分析告警
         analysis_result = await security_agent.analyze_alert(alert)
-        
+
         # 生成报告
         report = await security_agent.generate_report(alert, analysis_result)
-        
+
         return {
             'alert_id': alert.alert_id,
             'analysis_result': analysis_result,
@@ -489,7 +490,7 @@ async def run_security_agent(alert_data: Dict[str, Any]) -> Dict[str, Any]:
             'processing_completed': True,
             'timestamp': datetime.utcnow().isoformat()
         }
-        
+
     except Exception as e:
         logger.error(f"运行安全Agent失败: {e}")
         return {
